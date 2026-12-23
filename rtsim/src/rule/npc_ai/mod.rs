@@ -227,7 +227,7 @@ fn talk_to<S: State>(tgt: ActorId) -> impl Action<S> {
         } else if let Some(actor) = ctx.data.actors.get(tgt)
             && actor.character().is_some()
         {
-            do_dialogue(tgt, move |session| dialogue::general(tgt, session)).boxed()
+            do_dialogue(tgt, move |session| dialogue::conversation(tgt, session)).boxed()
         } else {
             smalltalk_to(tgt).boxed()
         }

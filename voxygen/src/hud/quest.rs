@@ -243,7 +243,7 @@ impl Widget for Quest<'_> {
                 1.0,
                 1.0,
                 1.0,
-                (0.6 + (recv_time * tweak!(5.0)).sin() * 0.4) * (recv_time - 1.0).clamp(0.0, 1.0),
+                (0.6 + (recv_time * tweak!(5.0)).sin() * 0.4) * (recv_time - 0.2).clamp(0.0, 1.0),
             ))
             .set(state.ids.ack_prompt, ui);
         }

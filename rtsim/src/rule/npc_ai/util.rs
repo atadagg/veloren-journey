@@ -115,7 +115,7 @@ impl DialogueSession {
             })
         })
             // Add some thinking time after hearing a response
-            .and_then(move |response_id| talk(self.target).repeat().stop_if(timeout(0.5)).map(move |_, _| response_id))
+            .and_then(move |response_id| talk(self.target).repeat().stop_if(timeout(0.15)).map(move |_, _| response_id))
             // If all else fails, add a timeout to dialogues
             // TODO: Only timeout if no messages have been received recently
             .stop_if(timeout(60.0))
@@ -148,8 +148,8 @@ impl DialogueSession {
             // Wait for the ack
             talk(self.target)
             .repeat()
-            // Wait for a while before accepting the ACK to avoid dialogue progressing too fast
-            .stop_if(timeout(1.5))
+            // Wait briefly before accepting the ACK so that a double press does not skip a line
+            .stop_if(timeout(0.3))
             // Wait for the ACK
             .then(until(move |ctx, _| {
                     let mut acked = false;

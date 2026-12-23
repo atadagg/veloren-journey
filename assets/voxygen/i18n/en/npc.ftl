@@ -415,6 +415,11 @@ npc-question-general =
     .a1 = G'day. What's the matter?
     .a2 = Hello there, what can I help you with?
 
+npc-question-anything_else =
+    .a0 = Anything else?
+    .a1 = What else can I do for you?
+    .a2 = Was there something else?
+
 npc-info-current_site =
     .a0 = This is { $site }.
     .a1 = You're in { $site }.

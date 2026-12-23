@@ -1,8 +1,40 @@
 use crate::{data::quest::Payload, rule::npc_ai::quest::get_nearest_spot};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::*;
 
-pub fn general<S: State>(tgt: ActorId, session: DialogueSession) -> impl Action<S> {
+/// Hold a conversation, returning to the list of topics after each one until
+/// the other participant says goodbye, walks away, or stops responding.
+pub fn conversation<S: State>(tgt: ActorId, session: DialogueSession) -> impl Action<S> {
+    now(move |_, _| {
+        let finished = Arc::new(AtomicBool::new(false));
+        let greeted = AtomicBool::new(false);
+        until(move |_, _| {
+            if finished.load(Ordering::Relaxed) {
+                return ControlFlow::Break(());
+            }
+            let prompt = if greeted.swap(true, Ordering::Relaxed) {
+                "npc-question-anything_else"
+            } else {
+                "npc-question-general"
+            };
+            let finished = finished.clone();
+            ControlFlow::Continue(general(tgt, session, prompt).map(move |keep_talking, _| {
+                if !keep_talking {
+                    finished.store(true, Ordering::Relaxed);
+                }
+            }))
+        })
+    })
+}
+
+/// Offer the list of topics once. Returns `true` if a topic was discussed, or
+/// `false` if the conversation should end (including if there was no answer).
+fn general<S: State>(
+    tgt: ActorId,
+    session: DialogueSession,
+    prompt: &'static str,
+) -> impl Action<S, bool> {
     now(move |ctx, _| {
         let mut responses = Vec::new();
 
@@ -305,14 +337,21 @@ pub fn general<S: State>(tgt: ActorId, session: DialogueSession) -> impl Action<
         ));
         // TODO: Include trading here!
 
+        // Every topic leads back to the list of topics, except for saying goodbye
+        let mut responses = responses
+            .into_iter()
+            .map(|(response, action)| (response, action.map(|_, _| true).boxed()))
+            .collect::<Vec<_>>();
+
         responses.push((
             Response::from(Content::localized("dialogue-finish")),
             session
                 .say_statement(Content::localized("npc-goodbye"))
+                .map(|_, _| false)
                 .boxed(),
         ));
 
-        session.ask_question(Content::localized("npc-question-general"), responses)
+        session.ask_question(Content::localized(prompt), responses)
     })
 }
 
