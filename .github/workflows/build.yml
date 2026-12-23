@@ -33,6 +33,8 @@ jobs:
         run: cargo check -p veloren-rtsim --locked
         env:
           CARGO_BUILD_WARNINGS: deny
+      - name: Download the few assets the tests need
+        run: git lfs pull --include="*.canary,*.ttf"
       - name: Translation files are valid
         run: cargo test -p veloren-client-i18n --locked
 
