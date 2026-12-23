@@ -1,0 +1,3 @@
+# Assets are unchanged from upstream, so fetch them from Veloren's own server.
+[lfs]
+	url = https://gitlab.com/veloren/veloren.git/info/lfs

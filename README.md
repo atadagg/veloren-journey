@@ -1,3 +1,7 @@
+> **This is a modified, unofficial fork of [Veloren](https://gitlab.com/veloren/veloren), started in December 2026.**
+> It is not affiliated with or supported by the Veloren project. Please don't report its bugs to them.
+> Like Veloren, it is licensed under GPL-3.0 (see `LICENSE`).
+
 <!-- SPDX-SnippetBegin -->
 <!-- SPDX-SnippetCopyrightText: 2025 Hrom -->
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->

@@ -1,0 +1,83 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: never
+  DISABLE_GIT_LFS_CHECK: "true"
+
+jobs:
+  check:
+    name: Quick check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y mold
+      - run: rustup toolchain install "$(cat rust-toolchain)" --profile minimal -c rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Formatting
+        run: cargo fmt -p veloren-rtsim -- --check
+      - name: NPC code compiles without warnings
+        run: cargo check -p veloren-rtsim --locked
+        env:
+          CARGO_BUILD_WARNINGS: deny
+      - name: Translation files are valid
+        run: cargo test -p veloren-client-i18n --locked
+
+  macos:
+    name: Mac game (Apple Silicon)
+    runs-on: macos-15
+    timeout-minutes: 340
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      VELOREN_USERDATA_STRATEGY: executable
+      # Full LTO is slow and memory hungry on the free runners.
+      CARGO_PROFILE_RELEASE_LTO: "off"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Asset list
+        run: git lfs ls-files -l | sort > "$RUNNER_TEMP/lfs-list"; cp "$RUNNER_TEMP/lfs-list" .lfs-list
+      - uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-list') }}
+      - name: Download assets
+        run: |
+          rm .lfs-list
+          git lfs pull
+          file assets/voxygen/background/bg_main.jpg || true
+          if grep -rlI --include='*.vox' --include='*.png' '^version https://git-lfs' assets | grep -q .; then
+            echo "Some assets were not downloaded"; exit 1
+          fi
+      - run: rustup toolchain install "$(cat rust-toolchain)" --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - run: cmake --version && (command -v ninja || brew install ninja)
+      - name: Build
+        run: cargo build --release --locked --bin veloren-voxygen --no-default-features --features default-publish,shaderc-from-source
+      - name: Package
+        run: |
+          mkdir -p dist/veloren-journey
+          cp target/release/veloren-voxygen LICENSE dist/veloren-journey/
+          cp -R assets dist/veloren-journey/
+          echo "Source: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA" > dist/veloren-journey/SOURCE.txt
+          printf '%s\n' '#!/bin/bash' 'cd "$(dirname "$0")" || exit 1' 'export VELOREN_ASSETS="$PWD/assets"' 'exec ./veloren-voxygen' > dist/veloren-journey/Play.command
+          chmod +x dist/veloren-journey/Play.command dist/veloren-journey/veloren-voxygen
+          tar -czf veloren-journey-mac.tar.gz -C dist veloren-journey
+      - uses: actions/upload-artifact@v4
+        with:
+          name: veloren-journey-mac
+          path: veloren-journey-mac.tar.gz
+          compression-level: 0
+          retention-days: 14
